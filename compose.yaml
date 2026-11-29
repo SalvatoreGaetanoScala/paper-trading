@@ -1,0 +1,41 @@
+# Paper trading: per ora users con il suo PostgreSQL; gli altri servizi seguono lo stesso schema
+name: paper-trading
+
+services:
+  users:
+    build: ./users
+    image: users:1.0
+    ports:
+      - "8001:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://trader:${POSTGRES_PASSWORD}@db-users:5432/users
+    networks:
+      - default          # dove lo chiameranno gli altri servizi
+      - users-db         # solo con il suo database
+    depends_on:
+      db-users:
+        condition: service_healthy
+    restart: on-failure
+
+  db-users:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: trader
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: users
+    volumes:
+      - users-data:/var/lib/postgresql/data
+    networks:
+      - users-db         # non su default: nessun altro servizio lo raggiunge
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "trader"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+networks:
+  users-db:
+
+volumes:
+  users-data:
