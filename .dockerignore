@@ -1,0 +1,6 @@
+# contesto di build per i servizi che usano proto/ (portfolio, orders): mai inviare segreti o git
+.env
+.git
+**/__pycache__
+**/.venv
+*.db

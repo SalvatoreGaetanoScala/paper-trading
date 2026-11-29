@@ -35,6 +35,27 @@ services:
         condition: service_healthy
     restart: on-failure
 
+  portfolio:
+    build:
+      context: .                             # la cartella principale: serve proto/
+      dockerfile: portfolio/Dockerfile
+    image: portfolio:1.0
+    ports:
+      - "8003:8000"                          # REST, per consultare; il gRPC (50051) resta interno
+    expose:
+      - "50051"                              # gRPC: raggiungibile solo dagli altri servizi, su default
+    environment:
+      DATABASE_URL: postgresql+psycopg://trader:${POSTGRES_PASSWORD}@db-portfolio:5432/portfolio
+      USERS_URL: http://users:8000
+      APPLY_DELAY: ${APPLY_DELAY:-0}         # solo per la demo del timeout
+    networks:
+      - default
+      - portfolio-db
+    depends_on:
+      db-portfolio:
+        condition: service_healthy
+    restart: on-failure
+
   db-users:
     image: postgres:17
     environment:
@@ -69,10 +90,29 @@ services:
       retries: 5
       start_period: 10s
 
+  db-portfolio:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: trader
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: portfolio
+    volumes:
+      - portfolio-data:/var/lib/postgresql/data
+    networks:
+      - portfolio-db
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "trader"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
 networks:
   users-db:
   market-db:
+  portfolio-db:
 
 volumes:
   users-data:
   market-data-db:
+  portfolio-data:

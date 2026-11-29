@@ -1,0 +1,38 @@
+// Il contratto tra orders (client) e portfolio (server): l'unica chiamata gRPC richiesta dalla consegna
+syntax = "proto3";
+
+package portfolio;
+
+service Portfolio {
+  // Applica un ordine al portafoglio. Idempotente su order_id: ripeterla non lo applica due volte.
+  rpc ApplyOrder (ApplyOrderRequest) returns (ApplyOrderReply);
+}
+
+enum Side {
+  SIDE_UNSPECIFIED = 0;   // proto3: lo 0 è il valore di default, non un lato valido
+  BUY = 1;
+  SELL = 2;
+}
+
+message ApplyOrderRequest {
+  string order_id = 1;    // scelto da orders, lo stesso a ogni tentativo
+  string email = 2;
+  string symbol = 3;
+  Side side = 4;
+  int64 quantity = 5;     // azioni intere
+  int64 price_cents = 6;  // prezzo in centesimi: niente arrotondamenti dei float
+  string price_date = 7;  // la data della chiusura usata
+}
+
+message ApplyOrderReply {
+  enum Status {
+    STATUS_UNSPECIFIED = 0;
+    EXECUTED = 1;
+    REJECTED = 2;
+  }
+  Status status = 1;
+  string reason = 2;      // perché è stato rifiutato
+  int64 cash_cents = 3;   // il cash dopo l'ordine
+  int64 position = 4;     // le azioni del simbolo dopo l'ordine
+  bool duplicate = 5;     // true: ordine già applicato, questa è la risposta salvata
+}
