@@ -1,1 +1,1 @@
-###nota: il progetto attuale è incompleto
+# NOTA: il progetto attuale è incompleto
