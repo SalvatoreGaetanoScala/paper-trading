@@ -1,4 +1,4 @@
-# Paper trading: per ora users con il suo PostgreSQL; gli altri servizi seguono lo stesso schema
+# Paper trading: ogni servizio con il suo PostgreSQL, su una rete che condivide solo con lui
 name: paper-trading
 
 services:
@@ -10,10 +10,28 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://trader:${POSTGRES_PASSWORD}@db-users:5432/users
     networks:
-      - default          # dove lo chiameranno gli altri servizi
+      - default          # dove lo chiamano gli altri servizi
       - users-db         # solo con il suo database
     depends_on:
       db-users:
+        condition: service_healthy
+    restart: on-failure
+
+  market-data:
+    build: ./market-data
+    image: market-data:1.0
+    ports:
+      - "8002:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://trader:${POSTGRES_PASSWORD}@db-market:5432/market
+      USERS_URL: http://users:8000           # il nome del servizio, risolto sulla rete default
+      TWELVEDATA_API_KEY: ${TWELVEDATA_API_KEY:?set it in .env}
+      COLLECT_AT: "17:30"                    # ora di New York: 23:30 in Italia
+    networks:
+      - default
+      - market-db
+    depends_on:
+      db-market:                             # users è chiamato a ogni richiesta, non all'avvio
         condition: service_healthy
     restart: on-failure
 
@@ -34,8 +52,27 @@ services:
       retries: 5
       start_period: 10s
 
+  db-market:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: trader
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: market
+    volumes:
+      - market-data-db:/var/lib/postgresql/data
+    networks:
+      - market-db
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "trader"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
 networks:
   users-db:
+  market-db:
 
 volumes:
   users-data:
+  market-data-db:
