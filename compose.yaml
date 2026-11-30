@@ -56,6 +56,27 @@ services:
         condition: service_healthy
     restart: on-failure
 
+  orders:
+    build:
+      context: .                             # come portfolio: serve proto/ per lo stub gRPC
+      dockerfile: orders/Dockerfile
+    image: orders:1.0
+    ports:
+      - "8004:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://trader:${POSTGRES_PASSWORD}@db-orders:5432/orders
+      USERS_URL: http://users:8000
+      MARKET_URL: http://market-data:8000
+      PORTFOLIO_GRPC: portfolio:50051        # gRPC sulla rete default
+      GRPC_TIMEOUT: ${GRPC_TIMEOUT:-2}       # deadline di ogni tentativo ApplyOrder
+    networks:
+      - default
+      - orders-db
+    depends_on:
+      db-orders:
+        condition: service_healthy
+    restart: on-failure
+
   db-users:
     image: postgres:17
     environment:
@@ -107,12 +128,31 @@ services:
       retries: 5
       start_period: 10s
 
+  db-orders:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: trader
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: orders
+    volumes:
+      - orders-data:/var/lib/postgresql/data
+    networks:
+      - orders-db
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "trader"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
 networks:
   users-db:
   market-db:
   portfolio-db:
+  orders-db:
 
 volumes:
   users-data:
   market-data-db:
   portfolio-data:
+  orders-data:
