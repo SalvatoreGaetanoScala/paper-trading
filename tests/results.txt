@@ -1,0 +1,98 @@
+run 68f792: utenti test-68f792-*@example.org
+
+== Funzionali
+  PASS  acquisto valido -> 201 EXECUTED
+  PASS  l'ordine salva prezzo e data
+  PASS  stessa Idempotency-Key -> 200, stesso ordine
+  PASS  stessa chiave, ordine diverso -> 422
+  PASS  vendita oltre la posizione -> REJECTED insufficient quantity
+  PASS  acquisto oltre il cash -> REJECTED insufficient cash
+  PASS  simbolo senza prezzo -> REJECTED no price for symbol
+  PASS  utente inesistente -> REJECTED user not found
+  PASS  quantità 0 -> 422
+  PASS  side sconosciuto -> 422
+  PASS  GET /orders/{id}
+  PASS  [test-68f792-func] 1. cash e quantità mai negative
+  PASS  [test-68f792-func] 2. ogni ordine applicato una volta (orders=1 portfolio=1)
+  PASS  [test-68f792-func] 3. cash = iniziale - acquisti + vendite
+  PASS  [test-68f792-func]    posizione = acquistate - vendute (2)
+  PASS  [test-68f792-func]    nessun ordine rimasto PENDING
+
+== Duplicati: 20 richieste identiche nello stesso istante (stessa chiave)
+  PASS  tutte le risposte sono 200/201
+  PASS  un solo ordine creato (id distinti: 1, risposte 201: 1)
+  PASS  una sola azione comprata (posizione: 1)
+  PASS  [test-68f792-dup] 1. cash e quantità mai negative
+  PASS  [test-68f792-dup] 2. ogni ordine applicato una volta (orders=1 portfolio=1)
+  PASS  [test-68f792-dup] 3. cash = iniziale - acquisti + vendite
+  PASS  [test-68f792-dup]    posizione = acquistate - vendute (1)
+  PASS  [test-68f792-dup]    nessun ordine rimasto PENDING
+
+== Concorrenza: 20 acquisti da 3 azioni nello stesso istante (prezzo 358.54)
+  PASS  eseguiti esattamente 9 (sono 9)
+  PASS  gli altri rifiutati per insufficient cash
+
+== Concorrenza: 20 vendite da 5 azioni nello stesso istante (posizione 27)
+  PASS  eseguite esattamente 5 (sono 5)
+  PASS  le altre rifiutate per insufficient quantity
+  PASS  [test-68f792-conc] 1. cash e quantità mai negative
+  PASS  [test-68f792-conc] 2. ogni ordine applicato una volta (orders=14 portfolio=14)
+  PASS  [test-68f792-conc] 3. cash = iniziale - acquisti + vendite
+  PASS  [test-68f792-conc]    posizione = acquistate - vendute (2)
+  PASS  [test-68f792-conc]    nessun ordine rimasto PENDING
+
+== Concorrenza: acquisti e vendite mescolati su due utenti, con chiavi ripetute
+  PASS  [test-68f792-mixA] 1. cash e quantità mai negative
+  PASS  [test-68f792-mixA] 2. ogni ordine applicato una volta (orders=7 portfolio=7)
+  PASS  [test-68f792-mixA] 3. cash = iniziale - acquisti + vendite
+  PASS  [test-68f792-mixA]    posizione = acquistate - vendute (10)
+  PASS  [test-68f792-mixA]    nessun ordine rimasto PENDING
+  PASS  [test-68f792-mixB] 1. cash e quantità mai negative
+  PASS  [test-68f792-mixB] 2. ogni ordine applicato una volta (orders=9 portfolio=9)
+  PASS  [test-68f792-mixB] 3. cash = iniziale - acquisti + vendite
+  PASS  [test-68f792-mixB]    posizione = acquistate - vendute (6)
+  PASS  [test-68f792-mixB]    nessun ordine rimasto PENDING
+
+== Guasto: portfolio spento, poi il client riprova con la stessa chiave
+  PASS  con portfolio spento -> 503, ordine PENDING
+  PASS  riprovando -> 200, stesso ordine, EXECUTED
+  PASS  [test-68f792-fault] 1. cash e quantità mai negative
+  PASS  [test-68f792-fault] 2. ogni ordine applicato una volta (orders=1 portfolio=1)
+  PASS  [test-68f792-fault] 3. cash = iniziale - acquisti + vendite
+  PASS  [test-68f792-fault]    posizione = acquistate - vendute (1)
+  PASS  [test-68f792-fault]    nessun ordine rimasto PENDING
+
+== Guasto: portfolio spento, il client NON riprova (ripresa automatica, fino a ~70 s)
+  PASS  con portfolio spento -> 503
+  PASS  orders lo riprende da solo -> EXECUTED
+  PASS  [test-68f792-fault] 1. cash e quantità mai negative
+  PASS  [test-68f792-fault] 2. ogni ordine applicato una volta (orders=2 portfolio=2)
+  PASS  [test-68f792-fault] 3. cash = iniziale - acquisti + vendite
+  PASS  [test-68f792-fault]    posizione = acquistate - vendute (2)
+  PASS  [test-68f792-fault]    nessun ordine rimasto PENDING
+
+== Guasto: risposta persa (portfolio applica ma risponde dopo la deadline di 2 s)
+  PASS  orders non riceve risposta -> 503 PENDING
+  PASS  ma portfolio l'ha già applicato (una volta)
+  PASS  riprovando -> EXECUTED, con l'esito già salvato
+  PASS  nessuna seconda applicazione
+  PASS  [test-68f792-fault] 1. cash e quantità mai negative
+  PASS  [test-68f792-fault] 2. ogni ordine applicato una volta (orders=3 portfolio=3)
+  PASS  [test-68f792-fault] 3. cash = iniziale - acquisti + vendite
+  PASS  [test-68f792-fault]    posizione = acquistate - vendute (3)
+  PASS  [test-68f792-fault]    nessun ordine rimasto PENDING
+
+== Guasto: users spento
+  PASS  con users spento -> 503 PENDING
+  PASS  riprovando -> EXECUTED
+
+== Guasto: market-data spento
+  PASS  con market-data spento -> 503 PENDING
+  PASS  riprovando -> EXECUTED
+  PASS  [test-68f792-fault] 1. cash e quantità mai negative
+  PASS  [test-68f792-fault] 2. ogni ordine applicato una volta (orders=5 portfolio=5)
+  PASS  [test-68f792-fault] 3. cash = iniziale - acquisti + vendite
+  PASS  [test-68f792-fault]    posizione = acquistate - vendute (5)
+  PASS  [test-68f792-fault]    nessun ordine rimasto PENDING
+
+75 passati, 0 falliti
